@@ -74,7 +74,7 @@ func runDemo(args []string) error {
 	if err != nil {
 		return err
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 
 	if err := sqlite.Up(db); err != nil {
 		return fmt.Errorf("migrate: %w", err)

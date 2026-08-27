@@ -1,3 +1,5 @@
+// Package clocktest provides a Clock that tests move by hand, so no test has
+// to sleep and none of them change behaviour at midnight.
 package clocktest
 
 import "time"
@@ -10,10 +12,12 @@ type Fake struct {
 	now time.Time
 }
 
+// New returns a Fake reading start until a test advances it.
 func New(start time.Time) *Fake {
 	return &Fake{now: start}
 }
 
+// Now reports the time this Fake has been advanced to.
 func (f *Fake) Now() time.Time {
 	return f.now
 }

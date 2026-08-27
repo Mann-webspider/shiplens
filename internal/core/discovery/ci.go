@@ -8,6 +8,7 @@ import "strings"
 // CISystem is a CI provider ShipLens knows how to read.
 type CISystem string
 
+// CI providers ShipLens can detect from a repository's files.
 const (
 	GitHubActions CISystem = "github-actions"
 	Jenkins       CISystem = "jenkins"

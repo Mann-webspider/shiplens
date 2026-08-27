@@ -14,6 +14,7 @@ import (
 // Repository stores canonical events in SQLite.
 type Repository struct{ db *sql.DB }
 
+// NewRepository returns a Repository backed by an already-migrated database.
 func NewRepository(db *sql.DB) *Repository { return &Repository{db: db} }
 
 const eventColumns = `id, source, source_id, type, project_id, environment,
@@ -49,7 +50,7 @@ func (r *Repository) Events(ctx context.Context) ([]event.Event, error) {
 	if err != nil {
 		return nil, fmt.Errorf("query events: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var out []event.Event
 	for rows.Next() {

@@ -12,6 +12,7 @@ type ID string
 // Source is the system a fact came from.
 type Source string
 
+// Systems ShipLens ingests facts from. Added as adapters are written.
 const (
 	SourceGitHub     Source = "github"
 	SourceKubernetes Source = "kubernetes"

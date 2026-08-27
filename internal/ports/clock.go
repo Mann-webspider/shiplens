@@ -1,3 +1,5 @@
+// Package ports declares the interfaces the core depends on. It contains
+// interfaces and nothing else, which an architecture test enforces.
 package ports
 
 import "time"

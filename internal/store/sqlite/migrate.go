@@ -1,3 +1,6 @@
+// Package sqlite implements ports.Repository on top of SQLite, and owns the
+// migration runner that keeps a user's database at the schema this build
+// expects.
 package sqlite
 
 import (
@@ -9,6 +12,8 @@ import (
 	"strings"
 
 	"github.com/Mann-webspider/shiplens/internal/store/migrations"
+	// Pure-Go SQLite driver, registered as "sqlite". Pure Go is what keeps the
+	// binary static and cross-compilable to darwin/arm64 without a C toolchain.
 	_ "modernc.org/sqlite"
 )
 
@@ -24,7 +29,7 @@ func Open(path string) (*sql.DB, error) {
 		"PRAGMA busy_timeout=5000",
 	} {
 		if _, err := db.Exec(pragma); err != nil {
-			db.Close()
+			_ = db.Close()
 			return nil, fmt.Errorf("%s: %w", pragma, err)
 		}
 	}
@@ -95,7 +100,7 @@ func appliedVersions(db *sql.DB) (map[int]bool, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	applied := map[int]bool{}
 	for rows.Next() {
@@ -115,7 +120,9 @@ func apply(db *sql.DB, sqlText, versionSQL string, version int) error {
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	// Rolling back an already-committed transaction returns ErrTxDone, which is
+	// the expected outcome on the success path.
+	defer func() { _ = tx.Rollback() }()
 
 	for _, stmt := range statements(sqlText) {
 		if _, err := tx.Exec(stmt); err != nil {
