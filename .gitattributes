@@ -3,6 +3,8 @@
 # CI runs on Linux. A shell script or Makefile checked out with CRLF fails
 # there with a confusing "bad interpreter" error, so pin these to LF regardless
 # of the platform they are edited on.
+*.go      text eol=lf
+*.sql     text eol=lf
 *.sh      text eol=lf
 Makefile  text eol=lf
 *.yml     text eol=lf
