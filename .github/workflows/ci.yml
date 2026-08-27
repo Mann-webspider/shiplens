@@ -24,9 +24,13 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go vet ./...
-      - uses: golangci/golangci-lint-action@v6
-        with:
-          version: latest
+      # Installed directly rather than via golangci-lint-action: the action's
+      # major version determines which golangci-lint major it installs, and a v1
+      # binary cannot read a version: "2" config — it exits 3 on the config
+      # before linting anything. Pinning the binary here makes CI reproduce
+      # exactly what runs locally.
+      - run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.1
+      - run: golangci-lint run
 
   unit:
     runs-on: ubuntu-latest
