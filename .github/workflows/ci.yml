@@ -1,0 +1,124 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 3 * * *"
+
+permissions:
+  contents: read
+
+env:
+  # modernc.org/sqlite is pure Go. Keeping cgo off is what makes the binary
+  # static and cross-compilable to darwin/arm64 without a C toolchain.
+  CGO_ENABLED: "0"
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - uses: golangci/golangci-lint-action@v6
+        with:
+          version: latest
+
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      # -race needs cgo. It is enabled here and only here: poll loops and
+      # informers are genuinely concurrent, so races are real, not theoretical.
+      - run: go test -race -short ./...
+        env:
+          CGO_ENABLED: "1"
+
+  arch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      # The Constitution, enforced mechanically. See CLAUDE.md §7.6.
+      - run: go test ./internal/arch/...
+
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test -tags integration ./internal/store/...
+
+  cover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      # Runs the full suite on purpose. Integration tests are what cover the
+      # store; measuring with -short would report a number that is simply wrong.
+      - run: ./scripts/coverage.sh
+
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # darwin/arm64 is non-negotiable — half the audience is on Apple
+        # Silicon, and a release that does not run there does not exist.
+        include:
+          - goos: darwin
+            goarch: arm64
+          - goos: darwin
+            goarch: amd64
+          - goos: linux
+            goarch: amd64
+          - goos: linux
+            goarch: arm64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go build -o /dev/null ./cmd/shiplens
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+
+  # Slow and cluster-bound, so it does not gate a PR. Runs nightly, or on demand
+  # by labelling a PR `run-e2e`.
+  e2e:
+    if: github.event_name == 'schedule' || contains(github.event.pull_request.labels.*.name, 'run-e2e')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: shiplens
+          config: test/e2e/inject/kind-cluster.yaml
+      - run: |
+          kubectl --context kind-shiplens create namespace shiplens-e2e
+          sh test/e2e/inject/inject.sh crashloop
+          kubectl --context kind-shiplens -n shiplens-e2e rollout status \
+            deployment/crashloop-api --timeout=60s || true
+          kubectl --context kind-shiplens -n shiplens-e2e get pods
+
+# Deliberately absent until they have something to test, because a job that
+# passes on zero tests is a job that hides a breakage later:
+#   contract — needs the first adapter (Phase 2)
+#   cluster  — needs the Kubernetes adapter (Phase 1)
+#   web      — needs the Next.js UI (Phase 1)
