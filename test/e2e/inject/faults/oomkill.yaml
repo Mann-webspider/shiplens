@@ -1,0 +1,27 @@
+# A memory leak against a tight limit. The container is OOMKilled and restarted,
+# which looks different from a crash loop and must be reported differently.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oomkill-worker
+  labels:
+    app: oomkill-worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: oomkill-worker
+  template:
+    metadata:
+      labels:
+        app: oomkill-worker
+    spec:
+      containers:
+        - name: worker
+          image: busybox:1.36
+          command: ["sh", "-c", "echo allocating; tail /dev/zero"]
+          resources:
+            limits:
+              memory: "32Mi"
+            requests:
+              memory: "32Mi"

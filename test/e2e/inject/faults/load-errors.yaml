@@ -1,0 +1,29 @@
+# An error-rate regression: the service starts returning 500s to a fraction of
+# requests while still passing its own health checks.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: load-errors
+  labels:
+    app: load-errors
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: load-errors
+  template:
+    metadata:
+      labels:
+        app: load-errors
+    spec:
+      containers:
+        - name: load
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - |
+              while true; do
+                wget -q -O /dev/null -T 10 "http://httpbin/status/500" || true
+                wget -q -O /dev/null -T 10 "http://httpbin/status/200" || true
+              done

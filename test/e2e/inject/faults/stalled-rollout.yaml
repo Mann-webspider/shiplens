@@ -1,0 +1,26 @@
+# A rollout that never completes: the new pod cannot be scheduled anywhere. No
+# pod crashes, nothing is "down", and the old version keeps serving — which is
+# exactly why this one goes unnoticed for hours.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stalled-api
+  labels:
+    app: stalled-api
+spec:
+  replicas: 1
+  progressDeadlineSeconds: 30
+  selector:
+    matchLabels:
+      app: stalled-api
+  template:
+    metadata:
+      labels:
+        app: stalled-api
+    spec:
+      nodeSelector:
+        shiplens.test/nonexistent-node: "true"
+      containers:
+        - name: api
+          image: busybox:1.36
+          command: ["sh", "-c", "sleep 3600"]
